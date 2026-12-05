@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "map": "st101",
+  "monsters": [
+    {
+      "monster": "em002_00",
+      "count": 5
+    }
+  ],
+  "dynamicProof": false,
+  "onDemand": true
+}

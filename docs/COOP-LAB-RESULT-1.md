@@ -1,0 +1,13 @@
+# First co-op lab result and next approaches
+
+User reports friend still saw no spawned monsters, then explicitly instructs: work, but do not install or switch profiles while they play normally. This instruction persists until revoked. No further user game cycle is requested for this analysis.
+
+Latest trace dynamic-20261107T111640748Z-7d6f7698451342b69946c8270ead9cba.jsonl contains six successful local activations, four kill requests followed by four native death and destruction callbacks, quest entry/exit and native join/session traffic. It does not contain the targeted EmRepop/LateJoinSync control messages needed to determine a complete announcement sequence. This is an inconclusive protocol capture, not evidence all native host-only routes are impossible. The earlier lab was explicitly an observer, not a replication implementation, so unchanged friend visibility was expected.
+
+Shared native serializer implementations also captured unrelated packet classes (primarily Otomo and connection metadata). The lab2 filter now checks the actual packet ID/name before copying payloads. Existing native traffic is still forwarded unchanged; no invented/replayed packet is sent.
+
+Other routes remain: (1) find the actual native host-controlled monster announcement/authority path, including potentially a different compact/batched networking path than the SDK observer; (2) use client-known native template/tag identities rather than our private msp aliases, and investigate native quest/expedition enemy-slot activation; (3) replace a monster that already has a shared network identity as a narrower diagnostic. Replacement is not equivalent to arbitrary extra spawns and is not accepted as the final product. A mod on every client remains a separate fallback requiring proper authoritative AI/damage/death synchronization; simply spawning independent copies is insufficient.
+
+No active protocol manipulation is justified by the current capture. Next static research should trace native receive/dispatch code and late-join identity resolution, not broadcast guessed packets. Preserve the original stable release. These approaches are engineering hypotheses, not demonstrated solutions.
+
+Shared UI update prepared for both regular and lab compilation: F10 toggles the window with fresh focused key presses; the close button hides it and F10 reopens it, including when spawning is stopped by an error. Hidden rendering does not suspend the mod or cancel an existing batch. The immutable historical stable snapshot is unchanged. Regular 0.5.2 and lab 0.6.1-lab2 packages are build-only; they are not installed and existing personal profile definitions were not switched or edited for this update.

@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "purpose": "Source reference research authorized by user; no build/install of upstream projects",
+  "checkedDate": "2026-11-06",
+  "hashes": "SHA256 of local checked-out bytes",
+  "repositories": [
+    {
+      "name": "MHW-Randomizer",
+      "url": "https://github.com/ElusiveFluffy/MHW-Randomizer.git",
+      "commit": "af6126ff5252633a908fb6b8af9d7f811506f16c",
+      "path": "vendor/references/MHW-Randomizer",
+      "checkout": "shallow, filtered, sparse source/documentation checkout",
+      "sparsePatterns": [
+        "*.cs",
+        "*.csproj",
+        "*.sln",
+        "*.md",
+        "*LICENSE*",
+        "*COPYING*",
+        "*.bt"
+      ],
+      "licenseReview": "No LICENSE/COPYING filename in pinned tree; reference only pending applicable reuse terms",
+      "selectedSources": [
+        {
+          "path": "README.md",
+          "sha256": "2ebfb5f6c2e9b7bd13a142e1720516bff6b6e854836967d5f8f6410494c4b892"
+        },
+        {
+          "path": "MHW Randomizer/Randomizers/ExpeditionRandomizer.cs",
+          "sha256": "9def79f9e6a75a189b92d716ac6204ab6f9cea97655e8a014e6af7edbbf2118f"
+        },
+        {
+          "path": "MHW Randomizer/Randomizers/QuestRandomizer.cs",
+          "sha256": "dd6f825a39255cca35ad9182458094ddd7c31afefa00d23d45f55cae6a473358"
+        },
+        {
+          "path": "MHW Randomizer/Data/Quest/QuestData.cs",
+          "sha256": "d4beaae4a615623bde1a3af5f712e55f544e4a66ea647522c0fa2db4e3ea3f90"
+        },
+        {
+          "path": "MHW Randomizer/Monster Utility/Alnk.cs",
+          "sha256": "0827c0f49df4290c102edca9e7105381c7e2488f606466888e6921e49b95d923"
+        },
+        {
+          "path": "MHW Randomizer/Monster Utility/Maps.cs",
+          "sha256": "7f261f6ce0109771f29908f7caef274aa95f9374078ea825f3061d5fcc526703"
+        },
+        {
+          "path": "MHW Randomizer/Viewmodels/RandomizerViewModel.cs",
+          "sha256": "1086c145bc603a0caa17a8d8a2c9319c3625a17895e7f7c1695e9079a5358ab7"
+        }
+      ]
+    },
+    {
+      "name": "MHW-Editor",
+      "url": "https://github.com/Synthlight/MHW-Editor.git",
+      "commit": "3c7b46c310d16bc505ab7c6262860e20c2b9ce00",
+      "path": "vendor/references/MHW-Editor",
+      "checkout": "shallow, filtered, sparse source/documentation checkout",
+      "sparsePatterns": [
+        "*.cs",
+        "*.csproj",
+        "*.sln",
+        "*.md",
+        "*LICENSE*",
+        "*COPYING*",
+        "*.bt"
+      ],
+      "licenseReview": "No LICENSE/COPYING filename in pinned tree; reference only pending applicable reuse terms",
+      "selectedSources": [
+        {
+          "path": "README.md",
+          "sha256": "80d6e18aeaf1c06f2da8afa754716f00406b08b00bcf10bb5d05617d33b50cf4"
+        },
+        {
+          "path": "Extensions.cs",
+          "sha256": "a39a5f4986e78eb69b35bcf4e1ac9c66bcb4b683accace9ba5c3197f460b4d56"
+        },
+        {
+          "path": "Structs/Items/QuestReward.cs",
+          "sha256": "5d7a1ffacdba83dc16501d93fbebc966c09a68ae20279196bef242b58e4473ee"
+        },
+        {
+          "path": "Util/EncryptionHelper.cs",
+          "sha256": "14674fb6be5fb97bf625cc5d4c19aba98a2890545bee98ec5f7384ad40dd3463"
+        }
+      ]
+    },
+    {
+      "licenseReview": "See LICENSE in pinned checkout",
+      "selectedSources": [
+        {
+          "sha256": "4a1750d481fcc5579635aaa620cc5d6155cc0c77c0beb14d6555d878248d92a1",
+          "path": "SharpPluginLoader.Core/MtDti.cs"
+        },
+        {
+          "sha256": "bf2a20ef88a3b3a028999bf91b96a420f2f45474e4099167206ea322bf042c3f",
+          "path": "SharpPluginLoader.Core/MtObject.cs"
+        },
+        {
+          "sha256": "00cf14b01dc6ff1226fb59f707dc72420b5edb476c1513ad3e97b26c04957657",
+          "path": "SharpPluginLoader.Core/ResourceManager.cs"
+        },
+        {
+          "sha256": "5497cd779995ccd2f9f1239c76a248a72c52044fc84bcc0d59c9f5dd3cc102a1",
+          "path": "SharpPluginLoader.Core/Entities/Monster.cs"
+        },
+        {
+          "sha256": "773c0c4c94078f121c658bdc66b0b73151aa51feb18c098facf2d29983b7a8cc",
+          "path": "LICENSE"
+        }
+      ],
+      "name": "SharpPluginLoader",
+      "checkout": "Pinned sparse source checkout matching staged loader release",
+      "url": "https://github.com/Fexty12573/SharpPluginLoader.git",
+      "path": "vendor/references/SharpPluginLoader",
+      "commit": "e9ebb5989e4b8288d7461ed50907ebefb2ac40d2"
+    }
+  ]
+}

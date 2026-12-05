@@ -1,0 +1,19 @@
+# Late-join crash and discriminating tests
+
+Update: the specific stack-array overflow is now reproduced from dump bytes and reviewed code, and a guarded lab4 build plus startup observer controls are staged. Read docs/COOP-SESSION-4.md for the current plan. The earlier uncertainty and unprepared-controls discussion below records the initial analysis, not the current build state.
+
+User clarification 2026-11-08: all four routes were attempted before the friend joined, and the host crashed on that join. This supersedes treating the second round as a completed friend-visibility test. The trace confirms three successful second-round additions; other requests did not reach activation. First-round friend-present negative results remain separately reported.
+
+Recovered read-only from the user's local CrashDumps: MonsterHunterWorld.exe.37420.dmp, last modified 2026-11-07 21:50:09 local, matching the trace's final late-join burst at 20:50:06 UTC. Evidence copied into artifacts/crashes/latejoin-20261107T205009Z: game.dmp, report.json, report.txt and fault-function.asm. InspectCrash.py is a limited parser, not a native stack unwinder.
+
+The top exception is fatal propagation in coreclr. The parser found an original native access violation candidate at game RVA 0xAF3F62, reading 0x36, and a matching saved native context with RAX=6. Reviewed code at that instruction executes `call qword ptr [rax+0x30]` after loading the current object's vtable. The loop is on element index 4. This is consistent with an invalid vtable/object during virtual dispatch. It does not by itself prove a monster identity lookup bug, a game-only defect, or an observer-hook defect. No patch to skip this fault is justified; that could lose part of the native setup sequence. Existing dump SHA256 is recorded in report.json.
+
+## Useful tests that differ from the failed matrix
+
+1. Offline analysis first: trace the invalid dispatch's caller/object ownership, then the late-join identity producer and receiver. No friend or game restart required. Serialization of additions is already observed; repeatedly changing aliases/tags provides little new information.
+2. Instrumentation control: a build with native serializer hooks never installed, versus the existing observer build. Turning off Capture in the current UI only disables recording; hooks remain installed, so that is not a hook-free control. No such separate control build is prepared by this analysis. This separates observer involvement from spawned-actor involvement.
+3. Late-join baseline: no additions, then one addition using a single route, each in a fresh quest. Mixing routes and duplicate tags before joining makes a crash difficult to attribute. These comparisons can share one game launch; they need separate quest contexts. Include a no-addition observer baseline so a late-join crash is not automatically blamed on spawns.
+4. Native shared-slot replacement: change an already synchronized monster through a verified native replacement/quest-slot mechanism. This is a narrower way to investigate unmodded-client compatibility; it would not demonstrate arbitrary extra monsters. The path is not implemented or ready to test; do not write guessed slot IDs or propose it as working.
+5. Mod on both clients: a separate replication implementation with host-assigned identities and authoritative state/lifecycle. Installing today's local-only DLL on both machines would not establish synchronized monsters. This is a fallback design, not a current test feature.
+
+The game normally handles late joining, so comparing those controls is more informative than lowering the population cap. No cap was changed. Do not ask for another friend session until a distinct control/active mechanism is prepared and deployment is authorized. No runtime tests were performed for this analysis, no profile or game-directory writes were made, and the profile freeze remains active.

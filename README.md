@@ -1,0 +1,21 @@
+# MonsterSpawner
+
+MonsterSpawner has an experimental in-game monster selector and on-demand spawn action. F7/F8 select a native template for the current map; F6 allocates and activates a new stage-owned holder. No species/count preset or reserved slots are used. Version 0.3.1 created six additional Rathalos, one Rathian and one Pukei-Pukei, then crashed during the next request in the AI behavior-target allocator. Version 0.3.2 adds behavior-pool preflight and allocation guards; runtime validation of those guards is pending. See docs/ON-DEMAND.md. The earlier five-slot creation/quest-exit cleanup proof succeeded.
+
+Live map-load result: five extra Rathalos had distinct actors/AI alongside the original. All five moved, and the user confirmed they appeared and worked fine. Cleanup remains pending; see docs/FIVE-RATHALOS-RESULT.md.
+
+## Build a preset
+
+Build.cmd builds the plugin and complete native template catalog. Configure.cmd shows the in-game controls and a rebuild button in on-demand mode. These tools only create this project's package; installation/profile switching is a separate personal-computer concern. Legacy map-load preset generation remains available in scripts/spawner.py for explicit non-on-demand configs.
+
+The catalog currently has136native monster/map templates covering59species/variants across six maps. This is serialization coverage, not runtime compatibility proof. Extra counts and species require runtime validation. No unlimited simultaneous-engine capacity is claimed. Each build preserves original list entries and all setter bytes except existing nonempty identity tags; empty-tag setters remain byte-identical, with distinct resource paths per copy.
+
+Packages are immutable folders under artifacts/builds. artifacts/package.json points to the latest package manifest, which records every output path and hash. config.json records the chosen preset; the current stress-test selection is five extra Ancient Forest Rathalos. All extracted game data, native research, dependency checkouts and tools are local to this repository. Nothing imports or calls another mod repository.
+
+## Verification and references
+
+Run python scripts/TestSpawner.py and python scripts/Configure.py --check. Tests verify every catalog entry, mixed species/counts, unique resources/tags, byte preservation, deterministic output and invalid-input rejection. These do not launch the game.
+
+Pinned references are recorded in references.lock.json and verified by scripts/CheckReferences.py. THIRD-PARTY-NOTICES.md credits the Randomizer metadata, MHWNoChunk decoding and native format research. docs/REFERENCE-NOTES.md records source findings; docs/SETUP.md describes local dependencies and package use.
+
+Mod repositories contain their own builds and data. A personal profile manager may consume their manifests, but profile code, registry paths, ownership inventories and save backups do not belong in either repository. Different spawn overlays can conflict on the same original list and must be selected exclusively or explicitly merged by the installer.
