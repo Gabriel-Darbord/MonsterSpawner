@@ -45,3 +45,5 @@ Never overwrite EXE/original archives, delete nativePC wholesale or change insta
 Build: scripts/Build.ps1. Checks: python scripts/TestSpawner.py; python scripts/Configure.py --check; python scripts/CheckReferences.py. Catalog: artifacts/catalog.json; latest package pointer: artifacts/package.json. Static dynamic-spawn evidence: scripts/ResearchDynamicSpawn.py and artifacts/native-research. No current profile/installation state is authoritative inside this repository.
 
 0.5.3 (2026-12-05, Claude): window look and F9 window section only (WindowLook.cs, settings in %APPDATA%\MonsterSpawner\window.json). Build and checks pass; staged, not installed. Lab packages not rebuilt.
+
+2026-12-05: shared-file co-op route researched, see docs/COOP-SHARED-FILES.md (map spawn list overlay or quest file installed identically on every client; one-extra-Rathalos test proposed, not built; distributing derived game files to a friend needs the user's decision).
