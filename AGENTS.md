@@ -43,3 +43,5 @@ Lab4 0.6.3 prepared: read docs/COOP-SESSION-4.md. ResearchLateJoinCrash.py prove
 Never overwrite EXE/original archives, delete nativePC wholesale or change installed files while the game runs. Any external deployment tool must preserve unknown files, record exact ownership/hashes/before-images and back up the current save. Runtime tests are offline/solo only; no multiplayer promises. Dynamic creation requires verified stage ownership, normal initialization and partial-failure cleanup, not just a raw constructor call.
 
 Build: scripts/Build.ps1. Checks: python scripts/TestSpawner.py; python scripts/Configure.py --check; python scripts/CheckReferences.py. Catalog: artifacts/catalog.json; latest package pointer: artifacts/package.json. Static dynamic-spawn evidence: scripts/ResearchDynamicSpawn.py and artifacts/native-research. No current profile/installation state is authoritative inside this repository.
+
+0.5.3 (2026-12-05, Claude): window look and F9 window section only (WindowLook.cs, settings in %APPDATA%\MonsterSpawner\window.json). Build and checks pass; staged, not installed. Lab packages not rebuilt.

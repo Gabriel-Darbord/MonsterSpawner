@@ -2,6 +2,8 @@
 
 MonsterSpawner has an experimental in-game monster selector and on-demand spawn action. F7/F8 select a native template for the current map; F6 allocates and activates a new stage-owned holder. No species/count preset or reserved slots are used. Version 0.3.1 created six additional Rathalos, one Rathian and one Pukei-Pukei, then crashed during the next request in the AI behavior-target allocator. Version 0.3.2 adds behavior-pool preflight and allocation guards; runtime validation of those guards is pending. See docs/ON-DEMAND.md. The earlier five-slot creation/quest-exit cleanup proof succeeded.
 
+Window (0.5.3): the spawner window has the dark, amber-accented look of the user's other mods (own copy in `src/MonsterSpawner/WindowLook.cs`, no cross-repository reference). F10 or its X hides it; SharpPluginLoader's F9 menu has a MonsterSpawner > Window section with show/hide, background and text opacity and reset. Visibility, opacity and the dragged position are saved in `%APPDATA%\MonsterSpawner\window.json`, outside the game folder. Controls and spawning are unchanged. The co-op lab variant compiles with the same source but its packages were not rebuilt.
+
 Live map-load result: five extra Rathalos had distinct actors/AI alongside the original. All five moved, and the user confirmed they appeared and worked fine. Cleanup remains pending; see docs/FIVE-RATHALOS-RESULT.md.
 
 ## Build a preset

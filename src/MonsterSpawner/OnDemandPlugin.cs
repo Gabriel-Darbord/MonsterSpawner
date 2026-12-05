@@ -81,6 +81,7 @@ public sealed partial class Plugin : IPlugin
 
     public void OnLoad()
     {
+        LoadLook();
         try
         {
             var folder=Path.Combine(Path.GetDirectoryName(Environment.ProcessPath)!,"nativePC","plugins","CSharp","MonsterSpawner");
@@ -119,7 +120,7 @@ public sealed partial class Plugin : IPlugin
 #if COOP_LAB
             InitializeCoopLab();
 #endif
-            Record("loaded",new { version="0.5.2",method="on_demand_resource_activation",templates=_catalog.Count,reservedSlots=0,behaviorPoolGuard=true,mapRowGuard=true,expeditionGate=true,experimentalHubs=true,spawnPaused=true,fullList=true,windowHotkey="F10" });
+            Record("loaded",new { version="0.5.3",method="on_demand_resource_activation",templates=_catalog.Count,reservedSlots=0,behaviorPoolGuard=true,mapRowGuard=true,expeditionGate=true,experimentalHubs=true,spawnPaused=true,fullList=true,windowHotkey="F10" });
         }
         catch(Exception error)
         {
@@ -249,7 +250,7 @@ public sealed partial class Plugin : IPlugin
         try
         {
             GetWindowThreadProcessId(GetForegroundWindow(),out var pid); var focused=pid==(uint)Environment.ProcessId;
-            if(_windowToggle.Poll(focused,Input.IsDown(Key.F10))) _showWindow=!_showWindow;
+            if(_windowToggle.Poll(focused,Input.IsDown(Key.F10))) SetWindowVisible(!_showWindow);
             if(!_enabled) return;
             if(_cleanupPending && GetCurrentThreadId()==_nativeThread) Cleanup();
             var spawn=_spawn.Poll(focused,Input.IsDown(Key.F6)); var next=_next.Poll(focused,Input.IsDown(Key.F7)); var previous=_previous.Poll(focused,Input.IsDown(Key.F8));
@@ -551,11 +552,26 @@ public sealed partial class Plugin : IPlugin
     public void OnImGuiFreeRender()
     {
         if(!_showWindow) return;
-        ImGui.SetNextWindowBgAlpha(.88f);
-        if(ImGui.Begin("MonsterSpawner",ref _showWindow,ImGuiWindowFlags.AlwaysAutoResize|ImGuiWindowFlags.NoSavedSettings|ImGuiWindowFlags.NoCollapse))
+        var look=_look;
+        Theme.Push(look);
+        try { DrawWindow(look); }
+        finally { Theme.Pop(); }
+    }
+    private void DrawWindow(WindowLook look)
+    {
+        ImGui.SetNextWindowPos(new Vector2(look.X,look.Y),_resetLook?ImGuiCond.Always:ImGuiCond.FirstUseEver);
+        _resetLook=false;
+        ImGui.SetNextWindowBgAlpha(look.Background);
+        var open=true;
+        if(ImGui.Begin($"MonsterSpawner  {PluginVersion}###MonsterSpawner",ref open,ImGuiWindowFlags.AlwaysAutoResize|ImGuiWindowFlags.NoSavedSettings|ImGuiWindowFlags.NoCollapse|ImGuiWindowFlags.NoFocusOnAppearing))
         {
-            ImGui.TextUnformatted($"Spawned: {_totalSpawned}   Alive: {Math.Max(0,_created.Count-_dead.Count)}   Corpses: {_dead.Count}");
-            ImGui.TextUnformatted(_status);
+            if(Theme.Remember(look)) SaveLook();
+            Theme.Field("Spawned",_totalSpawned.ToString()); ImGui.SameLine(0,18);
+            Theme.Field("Alive",Math.Max(0,_created.Count-_dead.Count).ToString(),Theme.OnColor); ImGui.SameLine(0,18);
+            Theme.Field("Corpses",_dead.Count.ToString());
+            ImGui.PushTextWrapPos(ImGui.GetCursorPosX()+430);
+            ImGui.TextColored(_failed?Theme.Accent:Theme.Dim,_status);
+            ImGui.PopTextWrapPos();
 #if COOP_LAB
             DrawCoopLab();
 #endif
@@ -565,10 +581,14 @@ public sealed partial class Plugin : IPlugin
                 var choices=Choices(_lastStage);
                 if(choices.Count>0)
                 {
+                    ImGui.Dummy(new Vector2(0,2));
+                    Theme.Heading("SPAWN");
                     var selected=Math.Clamp(_selected,0,choices.Count-1);
-                    ImGui.InputText("Search",ref _filter,128);
+                    ImGui.SetNextItemWidth(260);
+                    ImGui.InputTextWithHint("##search","Search monsters",ref _filter,128);
                     string Label(Template t)=>(t.objects==0?"[Unavailable] ":Warning(t,_lastStage)!=""?"[!] ":"")+t.name;
                     DrawIcon(choices[selected]); ImGui.SameLine();
+                    ImGui.SetNextItemWidth(330);
                     if(ImGui.BeginCombo("##monster",Label(choices[selected])))
                     {
                         for(var i=0;i<choices.Count;i++)
@@ -580,21 +600,47 @@ public sealed partial class Plugin : IPlugin
                         ImGui.EndCombo();
                     }
                     var warning=Warning(choices[Math.Clamp(_selected,0,choices.Count-1)],_lastStage);
-                    if(warning!="") { ImGui.PushTextWrapPos(ImGui.GetCursorPosX()+430); ImGui.TextColored(new Vector4(1,.65f,.2f,1),warning); ImGui.PopTextWrapPos(); }
+                    if(warning!="") { ImGui.PushTextWrapPos(ImGui.GetCursorPosX()+430); ImGui.TextColored(Theme.Accent,warning); ImGui.PopTextWrapPos(); }
+                    ImGui.SetNextItemWidth(120);
                     ImGui.InputInt("Count",ref _batchSize); _batchSize=Math.Clamp(_batchSize,1,1000);
-                    ImGui.Checkbox("Spawn paused",ref _spawnPaused);
-                    ImGui.TextUnformatted("F7 / F8: Select monster\nF6: Spawn selected count");
-                    if(ImGui.Button("Spawn")) Interlocked.Exchange(ref _requested,1);
-                    if(_batchRemaining>0) { ImGui.SameLine(); if(ImGui.Button("Cancel batch")) Interlocked.Exchange(ref _cancelBatch,1); ImGui.TextUnformatted($"Remaining: {_batchRemaining}"); }
-                    if(ImGui.Button("Pause spawned")) Interlocked.Exchange(ref _controls,1);
-                    ImGui.SameLine(); if(ImGui.Button("Resume spawned")) Interlocked.Exchange(ref _controls,2);
-                    if(ImGui.Button("Recall spawned")) Interlocked.Exchange(ref _controls,3);
-                    ImGui.SameLine(); if(ImGui.Button("Kill spawned")) Interlocked.Exchange(ref _controls,4);
+                    ImGui.SameLine(0,18); ImGui.Checkbox("Spawn paused",ref _spawnPaused);
+                    if(ImGui.Button("Spawn (F6)",new Vector2(120,0))) Interlocked.Exchange(ref _requested,1);
+                    if(_batchRemaining>0) { ImGui.SameLine(); if(ImGui.Button("Cancel batch")) Interlocked.Exchange(ref _cancelBatch,1); ImGui.SameLine(); Theme.Field("Remaining",_batchRemaining.ToString(),Theme.Accent); }
+                    ImGui.Dummy(new Vector2(0,2));
+                    Theme.Heading("SPAWNED MONSTERS");
+                    if(ImGui.Button("Pause")) Interlocked.Exchange(ref _controls,1);
+                    ImGui.SameLine(); if(ImGui.Button("Resume")) Interlocked.Exchange(ref _controls,2);
+                    ImGui.SameLine(); if(ImGui.Button("Recall")) Interlocked.Exchange(ref _controls,3);
+                    ImGui.SameLine(); if(ImGui.Button("Kill")) Interlocked.Exchange(ref _controls,4);
                 }
             }
+            ImGui.TextColored(Theme.Faint,"F6 spawn   F7/F8 select   F10 hides   F9 window options");
         }
         ImGui.End();
+        if(!open) SetWindowVisible(false);
     }
+    // Window section of SharpPluginLoader's F9 menu (under "MonsterSpawner").
+    public void OnImGuiRender()
+    {
+        var look=_look;
+        Theme.PushMenuHeaders();
+        try
+        {
+            if(!ImGui.CollapsingHeader("Window##MonsterSpawner",ImGuiTreeNodeFlags.DefaultOpen)) return;
+            var shown=_showWindow;
+            if(ImGui.Checkbox("Show spawner window (F10)",ref shown)) SetWindowVisible(shown);
+            if(Theme.OpacityControls(look,"MonsterSpawner")) SaveLook();
+            if(ImGui.Button("Reset look and position##MonsterSpawner")) { _look=new WindowLook { Visible=look.Visible }; _resetLook=true; SaveLook(); }
+        }
+        finally { Theme.PopMenuHeaders(); }
+    }
+    // Window look (opacity, position, visibility), kept in %APPDATA%\MonsterSpawner\window.json.
+    private volatile WindowLook _look=new();
+    private volatile bool _resetLook;
+    private static readonly string PluginVersion=typeof(Plugin).Assembly.GetName().Version!.ToString(3);
+    private void LoadLook() { _look=Theme.Load(message=>Log.Error($"[MonsterSpawner] {message}")); _showWindow=_look.Visible; }
+    private void SaveLook()=>Theme.Save(_look,message=>Log.Error($"[MonsterSpawner] {message}"));
+    private void SetWindowVisible(bool visible) { _showWindow=visible; _look.Visible=visible; SaveLook(); }
     public void OnUnload()
     {
         _enabled=false;
