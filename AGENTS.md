@@ -47,3 +47,5 @@ Build: scripts/Build.ps1. Checks: python scripts/TestSpawner.py; python scripts/
 0.5.3 (2026-12-05, Claude): window look and F9 window section only (WindowLook.cs, settings in %APPDATA%\MonsterSpawner\window.json). Build and checks pass; staged, not installed. Lab packages not rebuilt.
 
 2026-12-05: shared-file co-op route researched, see docs/COOP-SHARED-FILES.md (map spawn list overlay or quest file installed identically on every client; one-extra-Rathalos test proposed, not built; distributing derived game files to a friend needs the user's decision).
+
+0.5.4 (2026-12-05, Claude): pre-activation problems refuse one request; unexpected activation results hold spawning on the current map only (area change or the window button clears it); hub placement errors no longer stop spawning. See README "Spawn problems". Staged, not installed.

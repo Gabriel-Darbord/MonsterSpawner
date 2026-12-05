@@ -60,7 +60,7 @@ def build_dynamic():
     emit(plugin+'SpawnCatalog.json', __import__('json').dumps(templates,ensure_ascii=False).encode('utf-8'))
     for name in ('MonsterSpawner.dll','MonsterSpawner.settings.json','RuntimeLayout.json'):
         emit(plugin+name,(ROOT/'artifacts/runtime'/name).read_bytes())
-    result={'schema':1,'packageKind':'MonsterSpawner','version':'0.5.3','mode':'onDemand',
+    result={'schema':1,'packageKind':'MonsterSpawner','version':'0.5.4','mode':'onDemand',
             'templates':len(templates),'reservedSlots':0,'files':files,'runtimeValidated':False,
             'limitations':'Native template locations preserved. Species/quest compatibility and repeat activation require runtime validation; no unlimited capacity claim.'}
     save(package/'manifest.json',result)

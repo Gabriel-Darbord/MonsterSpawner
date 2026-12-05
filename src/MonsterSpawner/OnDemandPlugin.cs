@@ -68,6 +68,13 @@ public sealed partial class Plugin : IPlugin
     private Request? _request;
     private string _status="Loading.";
     private sealed record Template(int map,string id,string name,string resource,int objects,string risk,string native,string icon);
+    // A request refused before the native activation call: nothing was created,
+    // so only this request ends and spawning stays available.
+    private sealed class Refusal(string message):Exception(message);
+    // Set after an activation whose result did not fully match expectations:
+    // spawning waits on this map until the area changes or the user allows it again.
+    private string _hold="";
+    private int _clearHold;
     private sealed class Request(nint prototype,string tag,int type,int variant)
     {
         public readonly nint Prototype=prototype;
@@ -120,7 +127,7 @@ public sealed partial class Plugin : IPlugin
 #if COOP_LAB
             InitializeCoopLab();
 #endif
-            Record("loaded",new { version="0.5.3",method="on_demand_resource_activation",templates=_catalog.Count,reservedSlots=0,behaviorPoolGuard=true,mapRowGuard=true,expeditionGate=true,experimentalHubs=true,spawnPaused=true,fullList=true,windowHotkey="F10" });
+            Record("loaded",new { version="0.5.4",method="on_demand_resource_activation",templates=_catalog.Count,reservedSlots=0,behaviorPoolGuard=true,mapRowGuard=true,expeditionGate=true,experimentalHubs=true,spawnPaused=true,fullList=true,windowHotkey="F10" });
         }
         catch(Exception error)
         {
@@ -230,7 +237,7 @@ public sealed partial class Plugin : IPlugin
                 monster.Teleport(position);
                 Record("hub_monster_placed",new { actor=Hex(monster.Instance),position=new[]{position.X,position.Y,position.Z} });
             }
-            catch(Exception error) { Fail("Hub placement stopped",error); }
+            catch(Exception error) { _status=$"Could not place the spawned monster: {error.Message}"; Record("hub_placement_failed",new { actor=Hex(monster.Instance),error=error.ToString() }); }
         }
         // Leave a few normal update cycles for pose/render setup before freezing.
     }
@@ -270,6 +277,7 @@ public sealed partial class Plugin : IPlugin
                     Cleanup();
                 }
                 Record("stage_changed",new { previous=_lastStage,stage });
+                if(_hold!="") { Record("spawn_hold_cleared",new { reason=_hold,by="area_change" }); _hold=""; }
                 _lastStage=stage; _mapOverflowLogged=false;
                 _selected=Math.Max(0,choices.FindIndex(x=>x.id=="em002_00"));
                 _status=hub?"Hub experiment: spawn near hunter.":choices.Count>0?"Choose a monster.":"Enter a supported hunting map.";
@@ -301,6 +309,8 @@ public sealed partial class Plugin : IPlugin
             UpdateLabActions();
 #endif
             if(Interlocked.Exchange(ref _cancelBatch,0)!=0) _batchRemaining=0;
+            if(Interlocked.Exchange(ref _clearHold,0)!=0 && _hold!="") { Record("spawn_hold_cleared",new { reason=_hold,by="user" }); _hold=""; _status="Spawning allowed again."; }
+            if(_hold!="") { _requested=0; _batchRemaining=0; }
             if(spawn) Interlocked.Exchange(ref _requested,1);
             if(Interlocked.Exchange(ref _requested,0)!=0 && _batchRemaining==0)
             {
@@ -317,10 +327,30 @@ public sealed partial class Plugin : IPlugin
 #if COOP_LAB
                 var spawnedBefore=_totalSpawned;
 #endif
-                Spawn(_batchTemplate,_batchPaused);
+                try
+                {
+                    Spawn(_batchTemplate,_batchPaused);
 #if COOP_LAB
-                FinishLabSpawnAttempt(_totalSpawned>spawnedBefore);
+                    FinishLabSpawnAttempt(_totalSpawned>spawnedBefore);
 #endif
+                }
+                catch(Refusal refusal)
+                {
+                    _status=$"{_batchTemplate.name} refused: {refusal.Message}";
+                    Record("spawn_refused",new { _batchTemplate.id,reason=refusal.Message });
+#if COOP_LAB
+                    InterruptLabTrial();
+#endif
+                }
+                catch(Exception error)
+                {
+                    _hold=$"Error while spawning {_batchTemplate.name}: {error.Message}";
+                    _status=_hold+" Spawning waits here until you change area or allow it again.";
+                    Record("spawn_held",new { _batchTemplate.id,reason=_hold,error=error.ToString(),stage=_lastStage }); Log.Error($"[MonsterSpawner] {_hold}");
+#if COOP_LAB
+                    InterruptLabTrial();
+#endif
+                }
                 if(_sequence==serial) _batchRemaining=0; // Capacity refusal: stop the batch.
                 else _batchRemaining--;
                 _batchDelay=.25f;
@@ -386,21 +416,21 @@ public sealed partial class Plugin : IPlugin
     }
     private void Spawn(Template template,bool paused)
     {
-        if(_nativeThread==0 || GetCurrentThreadId()!=_nativeThread) throw new InvalidOperationException("Native creation thread unavailable");
+        if(_nativeThread==0 || GetCurrentThreadId()!=_nativeThread) throw new Refusal("Native creation thread unavailable");
         var stage=(int)Area.CurrentStage; var hub=IsHub(stage);
         if(template.objects==0) { _status=template.risk; return; }
-        if((!hub && !_fullList && stage!=template.map) || !_worldReady || stage!=_lastStage) throw new InvalidOperationException("Map changed");
+        if((!hub && !_fullList && stage!=template.map) || !_worldReady || stage!=_lastStage) throw new Refusal("Map changed");
         Vector3? hubPosition=null;
         if(hub || template.map!=stage)
         {
-            var player=Player.MainPlayer??throw new InvalidOperationException("Hunter not ready");
+            var player=Player.MainPlayer??throw new Refusal("Hunter not ready");
             var p=player.Position;
-            if(!float.IsFinite(p.X)||!float.IsFinite(p.Y)||!float.IsFinite(p.Z)) throw new InvalidDataException("Hunter position unavailable");
+            if(!float.IsFinite(p.X)||!float.IsFinite(p.Y)||!float.IsFinite(p.Z)) throw new Refusal("Hunter position unavailable");
             hubPosition=p+new Vector3(500,0,0);
             Record("hub_request",new { stage,template.id,sourceMap=template.map,position=new[]{hubPosition.Value.X,hubPosition.Value.Y,hubPosition.Value.Z} });
         }
         var manager=Marshal.ReadIntPtr(_managerCell);
-        if(manager==0 || Marshal.ReadIntPtr(manager)!=_managerVtable) throw new InvalidOperationException("Stage manager unavailable");
+        if(manager==0 || Marshal.ReadIntPtr(manager)!=_managerVtable) throw new Refusal("Stage manager unavailable");
         var before=Monster.GetAllMonsters().Select(x=>x.Instance).ToHashSet();
         var previousAdded=_created.Keys.ToHashSet();
         var resourceKey=template.resource;
@@ -415,14 +445,14 @@ public sealed partial class Plugin : IPlugin
         }
 #endif
         var enemy=Marshal.ReadIntPtr(_enemyCell);
-        if(enemy==0) throw new InvalidDataException("Enemy manager unavailable");
+        if(enemy==0) throw new Refusal("Enemy manager unavailable");
         var freeEnemySlots=0;
         for(var i=0;i<_enemyPoolCapacity;i++) if(Marshal.ReadIntPtr(enemy+_enemyPoolOffset+i*8)==0) freeEnemySlots++;
         if(freeEnemySlots==0) { _status="Native monster pool is full."; Record("spawn_refused_enemy_pool",new { capacity=_enemyPoolCapacity }); return; }
         if(!_resources.TryGetValue(resourceKey,out var resource))
         {
             var loaded=borrowedResource!=0?new Resource { Instance=borrowedResource }:ResourceManager.GetResource<Resource>(resourceKey,MtDti.Find("rSetObject")!);
-            if(loaded is null) throw new InvalidDataException("Native template could not load");
+            if(loaded is null) throw new Refusal("Native template could not load");
             loaded.AddRef(); resource=loaded.Instance; _resources.Add(resourceKey,resource);
 #if COOP_LAB
             if(borrowedResource!=0) _labBorrowed.Add(resourceKey);
@@ -434,29 +464,29 @@ public sealed partial class Plugin : IPlugin
         var flags=Marshal.ReadInt32(resource+0x60);
         var expectedObjects=borrowedResource!=0?objects:template.objects;
         Record("resource_layout",new { expectedObjects,objects,flags,vtable=Hex(vtable),expectedVtable=Hex(_resourceVtable),resourceKey });
-        if(vtable!=_resourceVtable || objects<1 || objects>64 || objects!=expectedObjects || (flags&16)==0) throw new InvalidDataException($"Template layout refused (objects {objects}/{expectedObjects}, flags 0x{flags:X})");
+        if(vtable!=_resourceVtable || objects<1 || objects>64 || objects!=expectedObjects || (flags&16)==0) throw new Refusal($"Template layout refused (objects {objects}/{expectedObjects}, flags 0x{flags:X})");
         // Native SOBJ resources contain a setter plus related support objects.
         // Validate the serialized count and find exactly one setter, preserving
         // the complete native resource for the normal activation routine.
         var entries=Marshal.ReadIntPtr(resource+0xE0);
-        if(entries==0) throw new InvalidDataException("Template object array missing");
+        if(entries==0) throw new Refusal("Template object array missing");
         nint prototype=0; var setters=0; var neededGroups=0; var neededTargets=0;
         for(var i=0;i<objects;i++)
         {
             var data=Marshal.ReadIntPtr(entries+i*8);
-            if(data==0) throw new InvalidDataException("Template object missing");
+            if(data==0) throw new Refusal("Template object missing");
             var candidate=Marshal.ReadIntPtr(data+8);
             if(candidate!=0 && Marshal.ReadIntPtr(candidate)==_prototypeVtable) { prototype=candidate; setters++; }
             if(candidate!=0 && Marshal.ReadIntPtr(candidate)==_desireVtable)
             {
                 var targets=Marshal.ReadInt32(candidate+0x128);
-                if(targets<0 || targets>32) throw new InvalidDataException("Unsupported behavior target list");
+                if(targets<0 || targets>32) throw new Refusal("Unsupported behavior target list");
                 if(targets>0) { neededGroups++; neededTargets=checked(neededTargets+targets); }
             }
         }
-        if(setters!=1) throw new InvalidDataException($"Template has {setters} monster setters; expected one");
+        if(setters!=1) throw new Refusal($"Template has {setters} monster setters; expected one");
         var life=Marshal.ReadIntPtr(_lifeCell);
-        if(life==0 || Marshal.ReadIntPtr(life)!=_lifeVtable) throw new InvalidDataException("Behavior manager unavailable");
+        if(life==0 || Marshal.ReadIntPtr(life)!=_lifeVtable) throw new Refusal("Behavior manager unavailable");
         var freeGroups=Marshal.ReadInt64(life+0xE740); var freeTargets=Marshal.ReadInt64(life+0x1B250);
         Record("behavior_budget",new { template.id,neededGroups,neededTargets,freeGroups,freeTargets });
         if(!BehaviorAvailable(life,freeGroups,freeTargets,neededGroups,neededTargets))
@@ -466,7 +496,7 @@ public sealed partial class Plugin : IPlugin
         }
         var saved=new byte[20]; Marshal.Copy(prototype+0x8C,saved,0,saved.Length);
         var tagEnd=Array.IndexOf(saved,(byte)0);
-        if(tagEnd<0 || tagEnd>15) throw new InvalidDataException("Native tag is outside reviewed bounds");
+        if(tagEnd<0 || tagEnd>15) throw new Refusal("Native tag is outside reviewed bounds");
         var originalTag=Encoding.ASCII.GetString(saved,0,tagEnd);
         if(preserveNativeTag && originalTag.Length==0) { _status="This template has no original identity tag to test."; return; }
         var sequence=checked(++_sequence);
@@ -485,14 +515,28 @@ public sealed partial class Plugin : IPlugin
         }
         finally { _request=null; if(!preserveNativeTag) Marshal.Copy(saved,0,prototype+0x8C,saved.Length); Marshal.FreeHGlobal(callback); }
         var actor=request.Actor;
-        var confirmed=!request.SupportRefused && activated!=0 && request.Calls==1 && actor!=0 && !before.Contains(actor) && Marshal.ReadIntPtr(actor+0x12278)==request.Ai &&
-            Marshal.ReadInt32(actor+0x12280)==request.Type && Marshal.ReadInt32(actor+0x12288)==request.Variant && Marshal.ReadInt32(actor+0xE8)==request.Tag.Length && Marshal.PtrToStringAnsi(actor+0xEC,request.Tag.Length)==request.Tag;
         var after=Monster.GetAllMonsters().Select(x=>x.Instance).ToHashSet();
         var previousPreserved=previousAdded.IsSubsetOf(after);
-        confirmed=confirmed && previousPreserved && after.Count==before.Count+1;
-        Record("activation_result",new { template.id,request.Tag,success=confirmed,previousPreserved,before=before.Count,after=after.Count,nativeReturn=activated,calls=request.Calls,actor=Hex(actor),ai=Hex(request.Ai),holder=Hex(request.Holder),type=request.Type,variant=request.Variant });
+        var newActor=actor!=0 && !before.Contains(actor) && after.Contains(actor);
+        // Core checks: one native call made exactly one new actor owning the
+        // expected AI, and every earlier addition is still there.
+        var core=!request.SupportRefused && activated!=0 && request.Calls==1 && newActor && previousPreserved &&
+            after.Count==before.Count+1 && Marshal.ReadIntPtr(actor+0x12278)==request.Ai;
+        // Identity checks: species, variant and tag as read back from the actor.
+        int actualType=newActor?Marshal.ReadInt32(actor+0x12280):-1, actualVariant=newActor?Marshal.ReadInt32(actor+0x12288):-1;
+        var actualTag=newActor && Marshal.ReadInt32(actor+0xE8) is var length and >=0 and <=15 ? Marshal.PtrToStringAnsi(actor+0xEC,length) : null;
+        var identity=newActor && actualType==request.Type && actualVariant==request.Variant && actualTag==request.Tag;
+        Record("activation_result",new { template.id,request.Tag,success=core&&identity,core,identity,previousPreserved,before=before.Count,after=after.Count,nativeReturn=activated,calls=request.Calls,
+            supportRefused=request.SupportRefused,actor=Hex(actor),ai=Hex(request.Ai),holder=Hex(request.Holder),type=request.Type,variant=request.Variant,actualType,actualVariant,actualTag });
         if(actor!=0 && !before.Contains(actor)) _created.TryAdd(actor,0);
-        if(!confirmed) throw new InvalidOperationException("Creation not confirmed; no automatic retry");
+        if(!core)
+        {
+            _hold=newActor?$"{template.name} was created, but the game's state after it was not as expected.":
+                after.Count==before.Count && previousPreserved?$"The game did not create {template.name}.":$"Unexpected result while creating {template.name}.";
+            _status=_hold+" Spawning waits here until you change area or allow it again.";
+            Record("spawn_held",new { template.id,reason=_hold,stage=_lastStage });
+            return;
+        }
 #if COOP_LAB
         CompleteLabCase(actor,request.Ai);
 #endif
@@ -508,7 +552,7 @@ public sealed partial class Plugin : IPlugin
             // after native setup using no retained native entity wrapper.
             new Monster(actor).Teleport(placement);
         }
-        _status=$"Spawned {template.name}.";
+        _status=identity?$"Spawned {template.name}.":$"Spawned {template.name} (read back as type {actualType}, variant {actualVariant}; noted in the trace).";
     }
     private void Cleanup()
     {
@@ -604,7 +648,12 @@ public sealed partial class Plugin : IPlugin
                     ImGui.SetNextItemWidth(120);
                     ImGui.InputInt("Count",ref _batchSize); _batchSize=Math.Clamp(_batchSize,1,1000);
                     ImGui.SameLine(0,18); ImGui.Checkbox("Spawn paused",ref _spawnPaused);
-                    if(ImGui.Button("Spawn (F6)",new Vector2(120,0))) Interlocked.Exchange(ref _requested,1);
+                    if(_hold!="")
+                    {
+                        if(ImGui.Button("Allow spawning again")) Interlocked.Exchange(ref _clearHold,1);
+                        if(ImGui.IsItemHovered()) ImGui.SetTooltip("The last spawn ended unexpectedly. Spawning again on this map is untested after that.");
+                    }
+                    else if(ImGui.Button("Spawn (F6)",new Vector2(120,0))) Interlocked.Exchange(ref _requested,1);
                     if(_batchRemaining>0) { ImGui.SameLine(); if(ImGui.Button("Cancel batch")) Interlocked.Exchange(ref _cancelBatch,1); ImGui.SameLine(); Theme.Field("Remaining",_batchRemaining.ToString(),Theme.Accent); }
                     ImGui.Dummy(new Vector2(0,2));
                     Theme.Heading("SPAWNED MONSTERS");

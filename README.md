@@ -4,6 +4,8 @@ MonsterSpawner has an experimental in-game monster selector and on-demand spawn 
 
 Window (0.5.3): the spawner window has the dark, amber-accented look of the user's other mods (own copy in `src/MonsterSpawner/WindowLook.cs`, no cross-repository reference). F10 or its X hides it; SharpPluginLoader's F9 menu has a MonsterSpawner > Window section with show/hide, background and text opacity and reset. Visibility, opacity and the dragged position are saved in `%APPDATA%\MonsterSpawner\window.json`, outside the game folder. Controls and spawning are unchanged. The co-op lab variant compiles with the same source but its packages were not rebuilt.
 
+Spawn problems (0.5.4): a problem found before the game is asked to create the monster (map changed, template refused, game manager not ready, capacity) now refuses only that request; spawning stays available. If the game creates something but the result does not fully match expectations, spawning waits on that map only, until you change area or click "Allow spawning again". Earlier versions switched spawning off for the whole game session. A monster that was created and whose species/variant/tag read back differently is now counted as spawned and the difference is logged (`activation_result` has `actualType`, `actualVariant`, `actualTag`): on 2026-12-05 a Blackveil Vaal Hazak spawned in the hub was created but stopped all spawning under 0.5.3.
+
 Live map-load result: five extra Rathalos had distinct actors/AI alongside the original. All five moved, and the user confirmed they appeared and worked fine. Cleanup remains pending; see docs/FIVE-RATHALOS-RESULT.md.
 
 ## Build a preset
