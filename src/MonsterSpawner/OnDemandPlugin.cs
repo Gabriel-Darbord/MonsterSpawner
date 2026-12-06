@@ -59,6 +59,7 @@ public sealed partial class Plugin : IPlugin
     private string _pluginFolder="";
     private readonly Dictionary<string,TextureHandle> _icons=new();
     private readonly FreshKey _spawn=new(),_next=new(),_previous=new(),_windowToggle=new();
+    private readonly FreeCursor _cursor=new();
     private bool _showWindow=true;
     private List<Template> _catalog=[];
     private int _quest=-1,_selected,_lastStage=-1,_requested,_sequence;
@@ -257,6 +258,7 @@ public sealed partial class Plugin : IPlugin
         try
         {
             GetWindowThreadProcessId(GetForegroundWindow(),out var pid); var focused=pid==(uint)Environment.ProcessId;
+            _cursor.Poll(focused);
             if(_windowToggle.Poll(focused,Input.IsDown(Key.F10))) SetWindowVisible(!_showWindow);
             if(!_enabled) return;
             if(_cleanupPending && GetCurrentThreadId()==_nativeThread) Cleanup();
@@ -595,6 +597,7 @@ public sealed partial class Plugin : IPlugin
     }
     public void OnImGuiFreeRender()
     {
+        _cursor.Render();
         if(!_showWindow) return;
         var look=_look;
         Theme.Push(look);
