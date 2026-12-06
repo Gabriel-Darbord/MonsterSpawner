@@ -1,44 +1,29 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using ImGuiNET;
-using SharpPluginLoader.Core;
-using SharpPluginLoader.Core.Memory;
 
 namespace MonsterSpawner;
 
 // Hold < (VK_OEM_102, the key left of W on AZERTY): the mouse cursor shows and
 // stays free, to click any mod window without opening the F9 menu. Same key and
 // behaviour in BeTheMonster, MonsterSpawner and HunterTools (each repository
-// has its own copy); with several installed they do the same thing at once.
-// It never shows or hides a window.
-// The game centres the cursor every frame while the camera follows the mouse;
-// SharpPluginLoader stops that over an ImGui window by setting Gui+0x147A8
-// (read by "cmp [rax+0x147A8], r15b" at MonsterHunterWorld.exe+0x4898F0).
-// The same flag is set here while < is held, only once those instruction bytes
-// are checked; otherwise the cursor still shows but may be re-centred.
+// has its own copy); with several installed they draw the same window, so they
+// do one thing together. It never shows or hides a mod window.
+// The game centres the cursor every frame while the camera follows the mouse.
+// SharpPluginLoader stops that, in its own sMhMouse update hook, whenever an
+// ImGui window is hovered or focused (it sets Gui+0x147A8 for the game's
+// "cmp [rax+0x147A8], r15b" at +0x4898F0, and keeps clicks and camera turns from
+// the game). So while < is held an invisible full-screen window is drawn behind
+// every other one and focused when < goes down: the loader then frees the
+// cursor at the right moment of the frame. (0.12.1-0.13.1 wrote the flag from
+// the render thread, too late in the frame: the cursor stayed centred.)
 internal sealed class FreeCursor
 {
     private const int CursorKey = 0xE2;
-    private const int InhibitRva = 0x4898F0, InhibitField = 0x147A8;
-    private const string InhibitBytes = "4438B8A8470100";
+    private const string BackdropName = "##ModsFreeCursorBackdrop";   // shared by the three mods
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
 
-    private readonly bool _inhibit;
     private volatile bool _held;
     private bool _active;
-
-    public FreeCursor()
-    {
-        try
-        {
-            using var process = Process.GetCurrentProcess();
-            var expected = Convert.FromHexString(InhibitBytes);
-            var actual = new byte[expected.Length];
-            Marshal.Copy(process.MainModule!.BaseAddress + InhibitRva, actual, 0, actual.Length);
-            _inhibit = actual.AsSpan().SequenceEqual(expected);
-        }
-        catch { _inhibit = false; }
-    }
 
     public bool Held => _held;
 
@@ -50,10 +35,16 @@ internal sealed class FreeCursor
     {
         if (_held)
         {
-            _active = true;
             ImGui.GetIO().MouseDrawCursor = true;
-            var gui = Gui.SingletonInstance;
-            if (_inhibit && gui is not null && gui.Instance != 0) MemoryUtil.GetRef<byte>(gui.Instance + InhibitField) = 1;
+            var viewport = ImGui.GetMainViewport();
+            ImGui.SetNextWindowPos(viewport.Pos);
+            ImGui.SetNextWindowSize(viewport.Size);
+            ImGui.SetNextWindowViewport(viewport.ID);
+            if (!_active) ImGui.SetNextWindowFocus();
+            _active = true;
+            ImGui.Begin(BackdropName, ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove |
+                ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking);
+            ImGui.End();
         }
         else if (_active)
         {
