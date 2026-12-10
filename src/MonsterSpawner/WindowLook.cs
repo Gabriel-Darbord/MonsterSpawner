@@ -120,17 +120,20 @@ internal static class Theme
         ImGui.TextColored(color ?? ValueColor, value);
     }
 
-    // Opacity sliders for the F9 menu; returns true when a change should be saved.
+    // Opacity sliders for the F9 menu (Slider.cs: double-click or Ctrl+click
+    // types a value, right-click resets it); returns true when a change should be saved.
     public static bool OpacityControls(WindowLook look, string id)
     {
         bool save = false;
+        var defaults = new WindowLook();
         float background = look.Background * 100, content = look.Content * 100;
         ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderFloat($"Background##{id}", ref background, 0, 100, "%.0f%%")) look.Background = background / 100;
-        save |= ImGui.IsItemDeactivatedAfterEdit();
+        if (Slider.Float($"Background##{id}", ref background, 0, 100, "%.0f%%", defaults.Background * 100)) look.Background = background / 100;
+        save |= Slider.Done;
         ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderFloat($"Text##{id}", ref content, WindowLook.MinContent * 100, 100, "%.0f%%")) look.Content = content / 100;
-        save |= ImGui.IsItemDeactivatedAfterEdit();
+        if (Slider.Float($"Text##{id}", ref content, WindowLook.MinContent * 100, 100, "%.0f%%", defaults.Content * 100)) look.Content = content / 100;
+        save |= Slider.Done;
+        ImGui.TextColored(Faint, Slider.Hint);
         return save;
     }
 
