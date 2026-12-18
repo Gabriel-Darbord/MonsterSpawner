@@ -9,7 +9,9 @@ namespace MonsterSpawner;
 // text field: type a number in the slider's own units (x25, 120 %), Enter or
 // a click elsewhere applies it, Escape cancels; the value is kept within the
 // slider's range. The first click of a double-click moves the slider, so the
-// value from before it is put back first. Right-click sets the default value.
+// value from before it is put back first. Right-click sets the default value,
+// and so does Delete while the slider is highlighted by keyboard or controller
+// navigation (the controller's Y sends Delete, GamepadMenu.cs).
 internal static class Slider
 {
     public const string Hint = "Sliders: double-click to type a value, right-click to reset it.";
@@ -51,7 +53,7 @@ internal static class Slider
             _typing = id;
             _typingFrames = 0;
         }
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) { value = reset; changed = Done = true; }
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Right) || (ImGui.IsItemFocused() && ImGui.IsKeyPressed(ImGuiKey.Delete, false))) { value = reset; changed = Done = true; }
         return changed;
     }
 

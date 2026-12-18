@@ -49,3 +49,5 @@ Build: scripts/Build.ps1. Checks: python scripts/TestSpawner.py; python scripts/
 2026-12-05: shared-file co-op route researched, see docs/COOP-SHARED-FILES.md (map spawn list overlay or quest file installed identically on every client; one-extra-Rathalos test proposed, not built; distributing derived game files to a friend needs the user's decision).
 
 0.5.4 (2026-12-05, Claude): pre-activation problems refuse one request; unexpected activation results hold spawning on the current map only (area change or the window button clears it); hub placement errors no longer stop spawning. See README "Spawn problems". Staged, not installed.
+
+0.5.8 (2026-12-18, Claude): controller menu (GamepadMenu.cs, PadRules.cs; docs/CONTROLLER-MENU.md). L3+R3 opens/closes the F9 menu, which the controller then drives; the game gets a neutral controller meanwhile (hook on XINPUT9_1_0!XInputGetState, address from GetProcAddress). The package manifest version now comes from the csproj (it said 0.5.4 since 0.5.4). Staged, not installed.

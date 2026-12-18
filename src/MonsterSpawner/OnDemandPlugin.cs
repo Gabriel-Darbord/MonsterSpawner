@@ -60,6 +60,7 @@ public sealed partial class Plugin : IPlugin
     private readonly Dictionary<string,TextureHandle> _icons=new();
     private readonly FreshKey _spawn=new(),_next=new(),_previous=new(),_windowToggle=new();
     private readonly FreeCursor _cursor=new();
+    private readonly GamepadMenu _pad=new($"MonsterSpawner {typeof(Plugin).Assembly.GetName().Version!.ToString(3)}");
     private bool _showWindow=true;
     private List<Template> _catalog=[];
     private int _quest=-1,_selected,_lastStage=-1,_requested,_sequence;
@@ -598,6 +599,7 @@ public sealed partial class Plugin : IPlugin
     public void OnImGuiFreeRender()
     {
         _cursor.Render();
+        _pad.Render();
         if(!_showWindow) return;
         var look=_look;
         Theme.Push(look);
@@ -678,6 +680,7 @@ public sealed partial class Plugin : IPlugin
         Theme.PushMenuHeaders();
         try
         {
+            ImGui.TextDisabled(_pad.Status);
             if(!ImGui.CollapsingHeader("Window##MonsterSpawner",ImGuiTreeNodeFlags.DefaultOpen)) return;
             var shown=_showWindow;
             if(ImGui.Checkbox("Show spawner window (F10)",ref shown)) SetWindowVisible(shown);
@@ -696,6 +699,7 @@ public sealed partial class Plugin : IPlugin
     public void OnUnload()
     {
         _enabled=false;
+        _pad.Dispose();
 #if COOP_LAB
         DisposeCoopLab();
 #endif
